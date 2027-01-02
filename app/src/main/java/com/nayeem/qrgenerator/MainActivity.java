@@ -7,6 +7,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.DownloadListener;
+import android.webkit.WebResourceRequest;
 import android.content.Intent;
 import android.net.Uri;
 import android.util.Base64;
@@ -29,7 +30,34 @@ public class MainActivity extends Activity {
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setAllowFileAccess(false);
 
-        webView.setWebViewClient(new WebViewClient());
+        // Keep external websites outside the app
+        webView.getSettings().setSupportMultipleWindows(false);
+
+        webView.setWebViewClient(new WebViewClient() {
+
+            @Override
+            public boolean shouldOverrideUrlLoading(
+                    WebView view,
+                    WebResourceRequest request) {
+
+                if (!request.isForMainFrame()) {
+                    return false;
+                }
+
+                return openExternalLink(
+                    request.getUrl()
+                );
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(
+                    WebView view,
+                    String url) {
+
+                return openExternalLink(Uri.parse(url));
+            }
+        });
+
         webView.setWebChromeClient(new WebChromeClient());
 
         webView.setDownloadListener(
@@ -49,7 +77,41 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
 
-        webView.loadUrl("file:///android_asset/index.html");
+        webView.loadUrl(
+            "file:///android_asset/index.html"
+        );
+    }
+
+    // Open external links in the phone browser
+    private boolean openExternalLink(Uri uri) {
+
+        String scheme = uri.getScheme();
+
+        if (scheme == null) {
+            return false;
+        }
+
+        if (scheme.equals("file") ||
+            scheme.equals("about")) {
+            return false;
+        }
+
+        try {
+            Intent intent = new Intent(
+                Intent.ACTION_VIEW, uri
+            );
+
+            startActivity(intent);
+            return true;
+
+        } catch (Exception e) {
+
+            Toast.makeText(this,
+                "Cannot open this link",
+                Toast.LENGTH_SHORT).show();
+
+            return true;
+        }
     }
 
     private void saveQR(String url) {
@@ -75,12 +137,15 @@ public class MainActivity extends Activity {
 
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("image/png");
+
             intent.putExtra(
                 Intent.EXTRA_TITLE,
                 "my-qr-code.png"
             );
 
-            startActivityForResult(intent, SAVE_REQUEST);
+            startActivityForResult(
+                intent, SAVE_REQUEST
+            );
 
         } catch (Exception e) {
             Toast.makeText(this,
@@ -143,6 +208,7 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.destroy();
         }
+
         super.onDestroy();
     }
 }
